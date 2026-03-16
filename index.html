@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battery Cell Monitoring System</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Google Charts -->
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .dashboard {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header h1 i {
+            color: #667eea;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-badge.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            background: white;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            opacity: 0.7;
+        }
+
+        .tab.active {
+            opacity: 1;
+            background: #667eea;
+            color: white;
+        }
+
+        .tab:hover {
+            opacity: 1;
+        }
+
+        /* Page Sections */
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card.total {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .stat-card.total .stat-label,
+        .stat-card.total .stat-value {
+            color: white;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .stat-unit {
+            font-size: 16px;
+            color: #999;
+            margin-left: 5px;
+        }
+
+        /* Cell Voltage Cards */
+        .cell-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .cell-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .cell-card.cell1 { border-top: 4px solid #ff6b6b; }
+        .cell-card.cell2 { border-top: 4px solid #4ecdc4; }
+        .cell-card.cell3 { border-top: 4px solid #45b7d1; }
+
+        .cell-voltage {
+            font-size: 36px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .cell-status {
+            font-size: 14px;
+            padding: 5px 10px;
+            border-radius: 15px;
+            display: inline-block;
+            margin-top: 10px;
+        }
+
+        .cell-status.normal {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .cell-status.warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .cell-status.critical {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Differences Section */
+        .differences-section {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .diff-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .diff-item {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .diff-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .diff-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .diff-unit {
+            font-size: 14px;
+            color: #999;
+            margin-left: 5px;
+        }
+
+        /* Analytics Section - Using Google Sheets Data */
+        .analytics-section {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .chart-container {
+            height: 250px;
+            width: 100%;
+        }
+
+        .chart-title {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        /* System Status */
+        .system-status {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .status-message {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .status-message.normal {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-message.alert {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .timestamp {
+            margin-top: 15px;
+            text-align: right;
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* Logs Section - Page 2 */
+        .logs-section {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .logs-header h2 {
+            color: #333;
+            font-size: 20px;
+        }
+
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .refresh-btn:hover {
+            background: #5a67d8;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .filter-select, .filter-date {
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            background: white;
+            font-size: 14px;
+        }
+
+        .export-btn {
+            padding: 8px 15px;
+            background: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .export-btn:hover {
+            background: #38a169;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f7fafc;
+            color: #4a5568;
+            font-weight: 600;
+            padding: 12px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        tr:hover {
+            background: #f7fafc;
+        }
+
+        .fault-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .fault-high {
+            background: #feb2b2;
+            color: #742a2a;
+        }
+
+        .fault-low {
+            background: #fed7d7;
+            color: #9b2c2c;
+        }
+
+        .fault-unbalanced {
+            background: #feebc8;
+            color: #7b341e;
+        }
+
+        .fault-normal {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        /* Summary Stats */
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .summary-item {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 12px;
+            color: #718096;
+            margin-bottom: 5px;
+        }
+
+        .summary-value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 50px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+            color: white;
+            font-size: 14px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .cell-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .diff-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .summary-stats {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .logs-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <div class="header">
+            <h1>
+                <i class="fas fa-battery-three-quarters"></i>
+                Battery Cell Monitoring System
+            </h1>
+            <div class="connection-status">
+                <span id="connectionBadge" class="status-badge disconnected">
+                    <i class="fas fa-circle"></i> Disconnected
+                </span>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <div class="tab active" onclick="switchPage('page1')">
+                <i class="fas fa-chart-line"></i> Real-time Data
+            </div>
+            <div class="tab" onclick="switchPage('page2')">
+                <i class="fas fa-history"></i> Historical Logs
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Loading data...</p>
+        </div>
+
+        <!-- PAGE 1: Real-time Data (Analytics from Google Sheets) -->
+        <div id="page1" class="page active">
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">
+                        <i class="fas fa-bolt"></i> Average Cell Voltage
+                    </div>
+                    <div class="stat-value">
+                        <span id="avgVoltage">0.00</span>
+                        <span class="stat-unit">V</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">
+                        <i class="fas fa-chart-line"></i> Max Difference
+                    </div>
+                    <div class="stat-value">
+                        <span id="maxDiff">0.00</span>
+                        <span class="stat-unit">V</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card total">
+                    <div class="stat-label">
+                        <i class="fas fa-battery-full"></i> Total Voltage
+                    </div>
+                    <div class="stat-value">
+                        <span id="totalVoltage">0.00</span>
+                        <span class="stat-unit">V</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cell Voltage Cards -->
+            <div class="cell-grid">
+                <div class="cell-card cell1">
+                    <div class="cell-voltage" id="cell1">0.00</div>
+                    <div class="cell-unit">Volts</div>
+                    <div id="cell1Status" class="cell-status normal">Normal</div>
+                </div>
+
+                <div class="cell-card cell2">
+                    <div class="cell-voltage" id="cell2">0.00</div>
+                    <div class="cell-unit">Volts</div>
+                    <div id="cell2Status" class="cell-status normal">Normal</div>
+                </div>
+
+                <div class="cell-card cell3">
+                    <div class="cell-voltage" id="cell3">0.00</div>
+                    <div class="cell-unit">Volts</div>
+                    <div id="cell3Status" class="cell-status normal">Normal</div>
+                </div>
+            </div>
+
+            <!-- Differences Section -->
+            <div class="differences-section">
+                <div class="section-title">
+                    <i class="fas fa-balance-scale"></i> Cell Differences
+                </div>
+                <div class="diff-grid">
+                    <div class="diff-item">
+                        <div class="diff-label">Cell 1 - Cell 2</div>
+                        <div>
+                            <span class="diff-value" id="diff12">0.00</span>
+                            <span class="diff-unit">V</span>
+                        </div>
+                    </div>
+                    <div class="diff-item">
+                        <div class="diff-label">Cell 2 - Cell 3</div>
+                        <div>
+                            <span class="diff-value" id="diff23">0.00</span>
+                            <span class="diff-unit">V</span>
+                        </div>
+                    </div>
+                    <div class="diff-item">
+                        <div class="diff-label">Cell 1 - Cell 3</div>
+                        <div>
+                            <span class="diff-value" id="diff13">0.00</span>
+                            <span class="diff-unit">V</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Section - Using Google Sheets Data -->
+            <div class="analytics-section">
+                <div class="section-title">
+                    <i class="fas fa-chart-pie"></i> Analytics & Trends (From Historical Data)
+                </div>
+                <div class="analytics-grid">
+                    <div>
+                        <div class="chart-title">Fault Distribution (All Time)</div>
+                        <div id="faultChart" class="chart-container"></div>
+                    </div>
+                    <div>
+                        <div class="chart-title">Voltage Trends (Last 10 Logs)</div>
+                        <div id="trendChart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Status -->
+            <div class="system-status">
+                <div id="systemStatus" class="status-message normal">
+                    <i class="fas fa-check-circle fa-2x"></i>
+                    <div>
+                        <strong id="statusText">System Normal</strong>
+                        <p id="statusDetail">All cells operating within normal range</p>
+                    </div>
+                </div>
+                <div class="timestamp">
+                    <i class="far fa-clock"></i> Last Updated: <span id="timestamp">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 2: Historical Logs -->
+        <div id="page2" class="page">
+            <div class="logs-section">
+                <div class="logs-header">
+                    <h2><i class="fas fa-history"></i> Fault History Logs</h2>
+                    <button class="refresh-btn" onclick="fetchSheetLogs()">
+                        <i class="fas fa-sync-alt"></i> Refresh Logs
+                    </button>
+                </div>
+                
+                <!-- Filter controls -->
+                <div class="filter-controls">
+                    <select id="faultFilter" onchange="filterLogs()" class="filter-select">
+                        <option value="ALL">All Faults</option>
+                        <option value="HIGH">High Voltage</option>
+                        <option value="LOW">Low Voltage</option>
+                        <option value="UNBALANCED">Unbalanced</option>
+                        <option value="NORMAL">Normal</option>
+                    </select>
+                    
+                    <input type="date" id="dateFilter" onchange="filterLogs()" class="filter-date">
+                    
+                    <button onclick="exportToCSV()" class="export-btn">
+                        <i class="fas fa-download"></i> Export CSV
+                    </button>
+                </div>
+                
+                <!-- Logs Table -->
+                <div class="table-container">
+                    <table id="logsTable">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Fault Type</th>
+                                <th>Cell 1 (V)</th>
+                                <th>Cell 2 (V)</th>
+                                <th>Cell 3 (V)</th>
+                                <th>Total (V)</th>
+                                <th>Diff 1-2</th>
+                                <th>Diff 2-3</th>
+                                <th>Diff 1-3</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsBody">
+                            <tr>
+                                <td colspan="9" style="text-align: center; padding: 30px;">
+                                    <i class="fas fa-spinner fa-spin"></i> Loading logs...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Summary stats -->
+                <div class="summary-stats">
+                    <div class="summary-item">
+                        <div class="summary-label">Total Logs</div>
+                        <div class="summary-value" id="totalLogs">0</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Faults</div>
+                        <div class="summary-value" style="color: #e53e3e;" id="totalFaults">0</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Avg Total</div>
+                        <div class="summary-value" id="avgTotalVoltage">0.00V</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Last 24h</div>
+                        <div class="summary-value" id="last24hCount">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>© 2024 Battery Cell Monitoring System | Real-time Monitoring & Historical Logs</p>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+    const firebaseConfig = {
+        apiKey: "AIzaSyA3Ls6BGeEacyym8sQBrXMmGf8kIqB40BI",
+        authDomain: "bms-monitoring-project-14107.firebaseapp.com",
+        databaseURL: "https://bms-monitoring-project-14107-default-rtdb.asia-southeast1.firebasedatabase.app/",
+        projectId: "bms-monitoring-project-14107",
+        storageBucket: "bms-monitoring-project-14107.firebasestorage.app",
+        messagingSenderId: "962931670829",
+        appId: "1:962931670829:web:92e555fb044500466d5da4"
+      };
+
+        // Google Sheets Web App URL
+        const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxUo0drY99XtY25QtmO6beSTnBgLoQlpW6uYjdnOfY42FdO_JmIJOL-OFL7awIhy5YTBQ/exec";
+
+        // Constants
+        const CRITICAL_LOW = 3.5;
+        const MAX_VOLTAGE = 4.3;
+        const MAX_DIFF = 0.5;
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // Point to "battery" node
+        const batteryRef = database.ref('battery');
+
+        // Store logs data from Google Sheets (for analytics)
+        let allLogs = [];
+        let filteredLogs = [];
+
+        // Initialize Google Charts
+        google.charts.load('current', { packages: ['corechart'] });
+
+        // DOM Elements
+        const loadingEl = document.getElementById('loading');
+        const connectionBadge = document.getElementById('connectionBadge');
+
+        // Tab Switching
+        function switchPage(pageId) {
+            // Update tabs
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update pages
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            // Refresh logs when switching to page 2
+            if (pageId === 'page2') {
+                fetchSheetLogs();
+            }
+        }
+
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionBadge.className = 'status-badge connected';
+                connectionBadge.innerHTML = '<i class="fas fa-circle"></i> Connected to Firebase';
+                loadingEl.style.display = 'none';
+            } else {
+                connectionBadge.className = 'status-badge disconnected';
+                connectionBadge.innerHTML = '<i class="fas fa-circle"></i> Disconnected';
+            }
+        }
+
+        // Get cell status class
+        function getCellStatusClass(voltage) {
+            if (!voltage && voltage !== 0) return 'normal';
+            if (voltage < CRITICAL_LOW || voltage > MAX_VOLTAGE) return 'critical';
+            if (voltage < CRITICAL_LOW + 0.2 || voltage > MAX_VOLTAGE - 0.2) return 'warning';
+            return 'normal';
+        }
+
+        // Get cell status text
+        function getCellStatusText(voltage) {
+            if (!voltage && voltage !== 0) return 'No Data';
+            if (voltage < CRITICAL_LOW) return 'Low Voltage';
+            if (voltage > MAX_VOLTAGE) return 'High Voltage';
+            if (voltage < CRITICAL_LOW + 0.2) return 'Approaching Low';
+            if (voltage > MAX_VOLTAGE - 0.2) return 'Approaching High';
+            return 'Normal';
+        }
+
+        // Normalize fault type
+        function normalizeFaultType(status) {
+            if (!status) return 'NORMAL';
+            status = status.toString().toLowerCase();
+            if (status.includes('high')) return 'HIGH VOLTAGE!';
+            if (status.includes('low')) return 'LOW VOLTAGE!';
+            if (status.includes('unbal')) return 'UNBALANCED!';
+            return 'NORMAL';
+        }
+
+        // Get fault category for filtering
+        function getFaultCategory(status) {
+            if (!status) return 'NORMAL';
+            status = status.toString().toLowerCase();
+            if (status.includes('high')) return 'HIGH';
+            if (status.includes('low')) return 'LOW';
+            if (status.includes('unbal')) return 'UNBALANCED';
+            return 'NORMAL';
+        }
+
+        // Get fault badge class
+        function getFaultBadgeClass(faultType) {
+            if (faultType.includes('HIGH')) return 'fault-high';
+            if (faultType.includes('LOW')) return 'fault-low';
+            if (faultType.includes('UNBALANCED')) return 'fault-unbalanced';
+            return 'fault-normal';
+        }
+
+        // Draw charts using Google Sheets data
+        function drawAnalyticsCharts() {
+            if (!allLogs.length) return;
+            
+            // Fault distribution pie chart
+            const faultCounts = {
+                'HIGH VOLTAGE!': 0,
+                'LOW VOLTAGE!': 0,
+                'UNBALANCED!': 0,
+                'NORMAL': 0
+            };
+            
+            allLogs.forEach(log => {
+                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+                const normalized = normalizeFaultType(status);
+                
+                if (faultCounts.hasOwnProperty(normalized)) {
+                    faultCounts[normalized]++;
+                } else {
+                    faultCounts['NORMAL']++;
+                }
+            });
+            
+            const pieData = google.visualization.arrayToDataTable([
+                ['Fault Type', 'Count'],
+                ['High Voltage', faultCounts['HIGH VOLTAGE!']],
+                ['Low Voltage', faultCounts['LOW VOLTAGE!']],
+                ['Unbalanced', faultCounts['UNBALANCED!']],
+                ['Normal', faultCounts['NORMAL']]
+            ]);
+            
+            const pieOptions = {
+                height: 220,
+                colors: ['#e53e3e', '#f6ad55', '#ed64a6', '#48bb78'],
+                legend: { position: 'bottom', textStyle: { fontSize: 11 } },
+                chartArea: { width: '90%', height: '70%' },
+                is3D: false
+            };
+            
+            const pieChart = new google.visualization.PieChart(document.getElementById('faultChart'));
+            pieChart.draw(pieData, pieOptions);
+            
+            // Voltage trend line chart (last 10 logs)
+            const last10Logs = allLogs.slice(-10);
+            const trendData = [['Log', 'Cell 1', 'Cell 2', 'Cell 3']];
+            
+            last10Logs.forEach((log, index) => {
+                const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+                const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+                const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+                trendData.push([`#${allLogs.length - 9 + index}`, cell1, cell2, cell3]);
+            });
+            
+            const lineData = google.visualization.arrayToDataTable(trendData);
+            
+            const lineOptions = {
+                height: 220,
+                curveType: 'function',
+                legend: { position: 'bottom', textStyle: { fontSize: 11 } },
+                colors: ['#ff6b6b', '#4ecdc4', '#45b7d1'],
+                chartArea: { width: '85%', height: '65%' },
+                hAxis: { slantedText: true, textStyle: { fontSize: 9 } },
+                vAxis: { title: 'Voltage (V)', minValue: 3.0, maxValue: 4.5 }
+            };
+            
+            const lineChart = new google.visualization.LineChart(document.getElementById('trendChart'));
+            lineChart.draw(lineData, lineOptions);
+        }
+
+        // Fetch logs from Google Sheets
+        async function fetchSheetLogs() {
+            try {
+                document.getElementById('logsBody').innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align: center; padding: 30px;">
+                            <i class="fas fa-spinner fa-spin"></i> Loading logs from Google Sheets...
+                        </td>
+                    </tr>
+                `;
+                
+                const url = SHEETS_API_URL + '?t=' + new Date().getTime();
+                console.log('Fetching from:', url);
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                console.log('Received data:', data);
+                
+                if (data && Array.isArray(data)) {
+                    allLogs = data;
+                } else if (data && data.logs && Array.isArray(data.logs)) {
+                    allLogs = data.logs;
+                } else if (data && data.data && Array.isArray(data.data)) {
+                    allLogs = data.data;
+                } else {
+                    allLogs = [];
+                }
+                
+                if (allLogs.length > 0) {
+                    filterLogs();
+                    updateLogsSummary();
+                    
+                    // Update analytics charts on page 1
+                    drawAnalyticsCharts();
+                } else {
+                    document.getElementById('logsBody').innerHTML = `
+                        <tr>
+                            <td colspan="9" style="text-align: center; padding: 30px;">
+                                No logs found in Google Sheets
+                            </td>
+                        </tr>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching logs:', error);
+                document.getElementById('logsBody').innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align: center; padding: 30px; color: #e53e3e;">
+                            <i class="fas fa-exclamation-triangle"></i> Error: ${error.message}
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Filter logs
+        function filterLogs() {
+            const faultFilter = document.getElementById('faultFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+            
+            filteredLogs = allLogs.filter(log => {
+                if (!log || !log.timestamp) return false;
+                
+                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+                const category = getFaultCategory(status);
+                
+                if (faultFilter !== 'ALL' && category !== faultFilter) return false;
+                
+                if (dateFilter) {
+                    const logDate = log.timestamp.split(' ')[0];
+                    if (logDate !== dateFilter) return false;
+                }
+                return true;
+            });
+            
+            displayLogs();
+        }
+
+        // Display logs in table
+        function displayLogs() {
+            const tbody = document.getElementById('logsBody');
+            
+            if (filteredLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align: center; padding: 30px;">
+                            No logs match filters
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = filteredLogs.map(log => {
+                const timestamp = log.timestamp || log.time || '';
+                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+                const normalizedFault = normalizeFaultType(status);
+                
+                const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+                const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+                const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+                const total = parseFloat(log.total || (cell1 + cell2 + cell3) || 0);
+                const diff12 = parseFloat(log.diff12 || log.d12 || Math.abs(cell1 - cell2) || 0);
+                const diff23 = parseFloat(log.diff23 || log.d23 || Math.abs(cell2 - cell3) || 0);
+                const diff13 = parseFloat(log.diff13 || log.d13 || Math.abs(cell1 - cell3) || 0);
+                
+                return `
+                    <tr>
+                        <td>${timestamp}</td>
+                        <td>
+                            <span class="fault-badge ${getFaultBadgeClass(normalizedFault)}">
+                                ${normalizedFault}
+                            </span>
+                        </td>
+                        <td>${cell1.toFixed(3)}</td>
+                        <td>${cell2.toFixed(3)}</td>
+                        <td>${cell3.toFixed(3)}</td>
+                        <td>${total.toFixed(3)}</td>
+                        <td>${diff12.toFixed(3)}</td>
+                        <td>${diff23.toFixed(3)}</td>
+                        <td>${diff13.toFixed(3)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Update logs summary
+        function updateLogsSummary() {
+            document.getElementById('totalLogs').textContent = allLogs.length;
+            
+            const faults = allLogs.filter(log => {
+                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+                return normalizeFaultType(status) !== 'NORMAL';
+            }).length;
+            document.getElementById('totalFaults').textContent = faults;
+            
+            let totalSum = 0;
+            allLogs.forEach(log => {
+                const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+                const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+                const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+                totalSum += (log.total || (cell1 + cell2 + cell3)) || 0;
+            });
+            const avgTotal = allLogs.length > 0 ? totalSum / allLogs.length : 0;
+            document.getElementById('avgTotalVoltage').textContent = avgTotal.toFixed(3) + 'V';
+            
+            const oneDayAgo = new Date();
+            oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+            const last24h = allLogs.filter(log => {
+                if (!log.timestamp) return false;
+                try {
+                    const logDate = new Date(log.timestamp);
+                    return logDate > oneDayAgo;
+                } catch {
+                    return false;
+                }
+            }).length;
+            document.getElementById('last24hCount').textContent = last24h;
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            const headers = ['Timestamp', 'Fault Type', 'Cell 1 (V)', 'Cell 2 (V)', 'Cell 3 (V)', 'Total (V)', 'Diff 1-2', 'Diff 2-3', 'Diff 1-3'];
+            
+            const csvContent = [
+                headers.join(','),
+                ...filteredLogs.map(log => {
+                    const timestamp = log.timestamp || log.time || '';
+                    const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+                    const normalizedFault = normalizeFaultType(status);
+                    
+                    const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+                    const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+                    const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+                    const total = parseFloat(log.total || (cell1 + cell2 + cell3) || 0);
+                    const diff12 = parseFloat(log.diff12 || log.d12 || Math.abs(cell1 - cell2) || 0);
+                    const diff23 = parseFloat(log.diff23 || log.d23 || Math.abs(cell2 - cell3) || 0);
+                    const diff13 = parseFloat(log.diff13 || log.d13 || Math.abs(cell1 - cell3) || 0);
+                    
+                    return [
+                        timestamp,
+                        normalizedFault,
+                        cell1.toFixed(3),
+                        cell2.toFixed(3),
+                        cell3.toFixed(3),
+                        total.toFixed(3),
+                        diff12.toFixed(3),
+                        diff23.toFixed(3),
+                        diff13.toFixed(3)
+                    ].join(',');
+                })
+            ].join('\n');
+            
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `battery_logs_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+
+        // MAIN FIREBASE DATA HANDLER (for real-time data)
+        batteryRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            console.log('Firebase data received:', data);
+            
+            if (data) {
+                // Get values from Firebase
+                const c1 = parseFloat(data.c1) || 0;
+                const c2 = parseFloat(data.c2) || 0;
+                const c3 = parseFloat(data.c3) || 0;
+                const total = parseFloat(data.total) || 0;
+                const d12 = parseFloat(data.d12) || 0;
+                const d23 = parseFloat(data.d23) || 0;
+                const d13 = parseFloat(data.d13) || 0;
+                const status = data.status || 'OK';
+                
+                // Update cell voltages
+                document.getElementById('cell1').innerText = c1.toFixed(3);
+                document.getElementById('cell2').innerText = c2.toFixed(3);
+                document.getElementById('cell3').innerText = c3.toFixed(3);
+                
+                // Update cell statuses
+                document.getElementById('cell1Status').className = `cell-status ${getCellStatusClass(c1)}`;
+                document.getElementById('cell1Status').innerText = getCellStatusText(c1);
+                
+                document.getElementById('cell2Status').className = `cell-status ${getCellStatusClass(c2)}`;
+                document.getElementById('cell2Status').innerText = getCellStatusText(c2);
+                
+                document.getElementById('cell3Status').className = `cell-status ${getCellStatusClass(c3)}`;
+                document.getElementById('cell3Status').innerText = getCellStatusText(c3);
+                
+                // Update differences
+                document.getElementById('diff12').innerText = d12.toFixed(3);
+                document.getElementById('diff23').innerText = d23.toFixed(3);
+                document.getElementById('diff13').innerText = d13.toFixed(3);
+                
+                // Calculate and update stats
+                const avgVoltage = (c1 + c2 + c3) / 3;
+                document.getElementById('avgVoltage').innerText = avgVoltage.toFixed(3);
+                
+                const maxDiff = Math.max(d12, d23, d13);
+                document.getElementById('maxDiff').innerText = maxDiff.toFixed(3);
+                
+                document.getElementById('totalVoltage').innerText = total.toFixed(3);
+                
+                // Update system status
+                const statusEl = document.getElementById('systemStatus');
+                const statusTextEl = document.getElementById('statusText');
+                const statusDetailEl = document.getElementById('statusDetail');
+                
+                const normalizedStatus = normalizeFaultType(status);
+                
+                if (normalizedStatus !== 'NORMAL') {
+                    statusEl.className = 'status-message alert';
+                    statusTextEl.innerHTML = '⚠️ Alert: ' + normalizedStatus;
+                    statusDetailEl.innerHTML = 'System requires immediate attention';
+                } else {
+                    statusEl.className = 'status-message normal';
+                    statusTextEl.innerHTML = '✓ System Normal';
+                    statusDetailEl.innerHTML = 'All cells operating within normal range';
+                }
+                
+                // Update timestamp
+                if (data.timestamp) {
+                    const date = new Date(data.timestamp * 1000);
+                    document.getElementById('timestamp').innerText = date.toLocaleString();
+                }
+            }
+        });
+
+        // Listen for connection state
+        database.ref('.info/connected').on('value', (snap) => {
+            updateConnectionStatus(snap.val());
+        });
+
+        // Initial load - fetch sheets data for analytics
+        window.onload = function() {
+            setTimeout(() => {
+                fetchSheetLogs();
+            }, 2000);
+        };
+
+        // Auto-refresh logs every 30 seconds and update analytics
+        setInterval(() => {
+            fetchSheetLogs();
+        }, 30000);
+    </script>
+</body>
+</html>
