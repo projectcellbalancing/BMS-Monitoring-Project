@@ -1020,109 +1020,135 @@
         }
 
         // Filter logs
-        function filterLogs() {
-            const faultFilter = document.getElementById('faultFilter').value;
-            const dateFilter = document.getElementById('dateFilter').value;
-            
-            filteredLogs = allLogs.filter(log => {
-                if (!log || !log.timestamp) return false;
-                
-                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
-                const category = getFaultCategory(status);
-                
-                if (faultFilter !== 'ALL' && category !== faultFilter) return false;
-                
-                if (dateFilter) {
-                    const logDate = log.timestamp.split(' ')[0];
-                    if (logDate !== dateFilter) return false;
-                }
-                return true;
-            });
-            
-            displayLogs();
+		function filterLogs() {
+    const faultFilter = document.getElementById('faultFilter').value;
+    const dateFilter = document.getElementById('dateFilter').value;
+    
+    filteredLogs = allLogs.filter(log => {
+        if (!log || !log.timestamp) return false;
+        
+        const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+        const category = getFaultCategory(status);
+        
+        // Fault filter
+        if (faultFilter !== 'ALL' && category !== faultFilter) return false;
+        
+        // ✅ FIXED DATE FILTER (timezone safe)
+        if (dateFilter) {
+            const logDateObj = new Date(log.timestamp);
+
+            const logDate = logDateObj.getFullYear() + '-' +
+                String(logDateObj.getMonth() + 1).padStart(2, '0') + '-' +
+                String(logDateObj.getDate()).padStart(2, '0');
+
+            if (logDate !== dateFilter) return false;
         }
 
-        // Display logs in table
-        function displayLogs() {
-            const tbody = document.getElementById('logsBody');
-            
-            if (filteredLogs.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="9" style="text-align: center; padding: 30px;">
-                            No logs match filters
-                        </td>
-                    </tr>
-                `;
-                return;
+        return true;
+    });
+    
+    displayLogs();
+}
+
+function displayLogs() {
+    const tbody = document.getElementById('logsBody');
+    
+    if (filteredLogs.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="9" style="text-align: center; padding: 30px;">
+                    No logs match filters
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = filteredLogs.map(log => {
+
+        // ✅ FIXED TIMESTAMP FORMAT
+        let timestamp = log.timestamp || log.time || '';
+        if (timestamp) {
+            try {
+                const dateObj = new Date(timestamp);
+                timestamp = dateObj.toLocaleString();
+            } catch {
+                timestamp = 'Invalid Date';
             }
-            
-            tbody.innerHTML = filteredLogs.map(log => {
-                const timestamp = log.timestamp || log.time || '';
-                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
-                const normalizedFault = normalizeFaultType(status);
-                
-                const cell1 = parseFloat(log.cell1 || log.c1 || 0);
-                const cell2 = parseFloat(log.cell2 || log.c2 || 0);
-                const cell3 = parseFloat(log.cell3 || log.c3 || 0);
-                const total = parseFloat(log.total || (cell1 + cell2 + cell3) || 0);
-                const diff12 = parseFloat(log.diff12 || log.d12 || Math.abs(cell1 - cell2) || 0);
-                const diff23 = parseFloat(log.diff23 || log.d23 || Math.abs(cell2 - cell3) || 0);
-                const diff13 = parseFloat(log.diff13 || log.d13 || Math.abs(cell1 - cell3) || 0);
-                
-                return `
-                    <tr>
-                        <td>${timestamp}</td>
-                        <td>
-                            <span class="fault-badge ${getFaultBadgeClass(normalizedFault)}">
-                                ${normalizedFault}
-                            </span>
-                        </td>
-                        <td>${cell1.toFixed(3)}</td>
-                        <td>${cell2.toFixed(3)}</td>
-                        <td>${cell3.toFixed(3)}</td>
-                        <td>${total.toFixed(3)}</td>
-                        <td>${diff12.toFixed(3)}</td>
-                        <td>${diff23.toFixed(3)}</td>
-                        <td>${diff13.toFixed(3)}</td>
-                    </tr>
-                `;
-            }).join('');
         }
 
-        // Update logs summary
-        function updateLogsSummary() {
-            document.getElementById('totalLogs').textContent = allLogs.length;
-            
-            const faults = allLogs.filter(log => {
-                const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
-                return normalizeFaultType(status) !== 'NORMAL';
-            }).length;
-            document.getElementById('totalFaults').textContent = faults;
-            
-            let totalSum = 0;
-            allLogs.forEach(log => {
-                const cell1 = parseFloat(log.cell1 || log.c1 || 0);
-                const cell2 = parseFloat(log.cell2 || log.c2 || 0);
-                const cell3 = parseFloat(log.cell3 || log.c3 || 0);
-                totalSum += (log.total || (cell1 + cell2 + cell3)) || 0;
-            });
-            const avgTotal = allLogs.length > 0 ? totalSum / allLogs.length : 0;
-            document.getElementById('avgTotalVoltage').textContent = avgTotal.toFixed(3) + 'V';
-            
-            const oneDayAgo = new Date();
-            oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-            const last24h = allLogs.filter(log => {
-                if (!log.timestamp) return false;
-                try {
-                    const logDate = new Date(log.timestamp);
-                    return logDate > oneDayAgo;
-                } catch {
-                    return false;
-                }
-            }).length;
-            document.getElementById('last24hCount').textContent = last24h;
+        const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+        const normalizedFault = normalizeFaultType(status);
+        
+        const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+        const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+        const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+        const total = parseFloat(log.total || (cell1 + cell2 + cell3) || 0);
+        const diff12 = Math.abs(cell1 - cell2);
+        const diff23 = Math.abs(cell2 - cell3);
+        const diff13 = Math.abs(cell1 - cell3);
+        
+        return `
+            <tr>
+                <td>${timestamp}</td>
+                <td>
+                    <span class="fault-badge ${getFaultBadgeClass(normalizedFault)}">
+                        ${normalizedFault}
+                    </span>
+                </td>
+                <td>${cell1.toFixed(3)}</td>
+                <td>${cell2.toFixed(3)}</td>
+                <td>${cell3.toFixed(3)}</td>
+                <td>${total.toFixed(3)}</td>
+                <td>${diff12.toFixed(3)}</td>
+                <td>${diff23.toFixed(3)}</td>
+                <td>${diff13.toFixed(3)}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+
+/* =========================
+   FIXED LAST 24 HOURS COUNT
+========================= */
+function updateLogsSummary() {
+    document.getElementById('totalLogs').textContent = allLogs.length;
+    
+    const faults = allLogs.filter(log => {
+        const status = log.faultType || log.fault || log.type || log.status || 'NORMAL';
+        return normalizeFaultType(status) !== 'NORMAL';
+    }).length;
+    document.getElementById('totalFaults').textContent = faults;
+    
+    let totalSum = 0;
+    allLogs.forEach(log => {
+        const cell1 = parseFloat(log.cell1 || log.c1 || 0);
+        const cell2 = parseFloat(log.cell2 || log.c2 || 0);
+        const cell3 = parseFloat(log.cell3 || log.c3 || 0);
+        totalSum += (cell1 + cell2 + cell3);
+    });
+
+    const avgTotal = allLogs.length ? totalSum / allLogs.length : 0;
+    document.getElementById('avgTotalVoltage').textContent = avgTotal.toFixed(3) + 'V';
+    
+    // ✅ FIXED LAST 24 HOURS
+    const oneDayAgo = new Date();
+    oneDayAgo.setHours(oneDayAgo.getHours() - 24);
+
+    const last24h = allLogs.filter(log => {
+        if (!log.timestamp) return false;
+
+        try {
+            const logDate = new Date(log.timestamp);
+            return !isNaN(logDate) && logDate > oneDayAgo;
+        } catch {
+            return false;
         }
+    }).length;
+
+    document.getElementById('last24hCount').textContent = last24h;
+}
 
         // Export to CSV
         function exportToCSV() {
